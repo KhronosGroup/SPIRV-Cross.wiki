@@ -26,21 +26,22 @@ ShaderResources res = comp.get_shader_resources();
 ```
 In this struct you will find arrays of all resource types.
 
-## Mapping from struct members to GLSL/HLSL types
+## Mapping reflection output to Vulkan cheat sheet
 
-ShaderResources member | GLSL type | HLSL type
----------------------- | --------- | ---------
-uniform_buffers        | `uniform UBO { ... } ubo;` | `cbuffer cbuf { ... }; ConstantBuffer<T> Buf;` |
-storage_buffers        | `buffer SSBO { ... } ssbo;` | UAV buffers, i.e. RWByteAddressBuffer, ByteAddressBuffer, StructuredBuffer, etc (it's complicated, read on) |
-stage_inputs           | `in vec4 foo;` | void main(float4 pos : POSITION) { ... } |
-stage_outputs          | `out vec4 foo;` | float4 main() : TEXCOORD0 { ... } |
-subpass_inputs         | `uniform subpassInput foo;` | N/A |
-storage_images         | `uniform image2D foo; uniform imageBuffer buf;` | `RWTexture2D<float4> UAVImage; RWBuffer<float4> UAVBuffer;` |
-sampled_images         | `uniform sampler2D uCombined;` | N/A, tex2D and friends in DX9 HLSL and older |
-atomic_counters        | `uniform atomic_uint counter;` | N/A |
-push_constant_buffers  | `layout(push_constant) uniform Push { ... } push;` | N/A |
-separate_images        | `uniform texture2D uTexture; uniform samplerBuffer Buf;` | `Texture2D<float4> SRV; Buffer<float4> SRVBuffer;` |
-separate_samplers      | `uniform sampler uSamp;` | `SamplerState Samp; SamplerComparisonState CompareSampler;` |
+GLSL declaration | HLSL declaration | ShaderResources member | Vulkan concept
+---------------- | ---------------- | ---------------------- | ---------------------
+sampler2D        | N/A              | `sampled_images`       | `VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER`
+texture2D        | Texture2D        | `separate_images`      | `VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE`
+image2D          | RWTexture2D      | `storage_images`       | `VK_DESCRIPTOR_TYPE_STORAGE_IMAGE`
+samplerBuffer    | Buffer           | `separate_images` (dim = DimBuffer) | `VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER`
+imageBuffer      | RWBuffer         | `storage_images` (dim = DimBuffer) | `VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER`
+sampler / samplerShadow | SamplerState / SamplerComparisonState | `separate_samplers` | `VK_DESCRIPTOR_TYPE_SAMPLER`
+uniform UBO {} | cbuffer buf {} | `uniform_buffers` | `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER` or `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC` (up to you)
+layout(push_constant) uniform Push | N/A (root constants?) | `push_constant_buffers` | `VkPushConstantRange` in `VkPipelineLayoutCreateInfo`
+subpassInput | N/A | `subpass_inputs` | `VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT`
+`in vec2 uv` (vertex shaders) | `void VertexMain (in uv : TEXCOORD0)` | `stage_inputs` | `VkVertexInputAttributeDescription`
+`out vec4 FragColor` (fragment shaders) | `float4 FragmentMain() : SV_Target0` | `stage_outputs` | Several things, but particularly useful to set write mask to 0 in `VkPipelineColorBlendAttachmentState` if a location is not written to in shader.
+buffer SSBO {} | StructuredBuffer / RWStructuredBuffer / etc | `storage_buffer` | `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` or `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC` (up to you)
 
 ## Querying statically accessed resources
 
@@ -333,20 +334,3 @@ If you have multiple entry points, you might want to pick the relevant one for y
 std::vector<EntryPoint> entry_points = comp.get_entry_points_and_stages(); // query
 comp.set_entry_point("MySpecialMain", spv::ExecutionModelFragment); // set
 ```
-
-## Mapping reflection output to Vulkan cheat sheet
-
-GLSL declaration | HLSL declaration | ShaderResources member | Vulkan concept
----------------- | ---------------- | ---------------------- | ---------------------
-sampler2D        | N/A              | `sampled_images`       | `VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER`
-texture2D        | Texture2D        | `separate_images`      | `VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE`
-image2D          | RWTexture2D      | `storage_images`       | `VK_DESCRIPTOR_TYPE_STORAGE_IMAGE`
-samplerBuffer    | Buffer           | `separate_images` (dim = DimBuffer) | `VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER`
-imageBuffer      | RWBuffer         | `storage_images` (dim = DimBuffer) | `VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER`
-sampler / samplerShadow | SamplerState / SamplerComparisonState | `separate_samplers` | `VK_DESCRIPTOR_TYPE_SAMPLER`
-uniform UBO {} | cbuffer buf {} | `uniform_buffers` | `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER` or `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC` (up to you)
-layout(push_constant) uniform Push | N/A (root constants?) | `push_constant_buffers` | `VkPushConstantRange` in `VkPipelineLayoutCreateInfo`
-subpassInput | N/A | `subpass_inputs` | `VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT`
-`in vec2 uv` (vertex shaders) | `void VertexMain (in uv : TEXCOORD0)` | `stage_inputs` | `VkVertexInputAttributeDescription`
-`out vec4 FragColor` (fragment shaders) | `float4 FragmentMain() : SV_Target0` | `stage_outputs` | Several things, but particularly useful to set write mask to 0 in `VkPipelineColorBlendAttachmentState` if a location is not written to in shader.
-buffer SSBO {} | StructuredBuffer / RWStructuredBuffer / etc | `storage_buffer` | `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` or `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC` (up to you)
