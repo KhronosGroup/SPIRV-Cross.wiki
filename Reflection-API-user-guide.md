@@ -33,8 +33,8 @@ GLSL declaration | HLSL declaration | ShaderResources member | Vulkan concept
 sampler2D        | N/A              | `sampled_images`       | `VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER`
 texture2D        | Texture2D        | `separate_images`      | `VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE`
 image2D          | RWTexture2D      | `storage_images`       | `VK_DESCRIPTOR_TYPE_STORAGE_IMAGE`
-samplerBuffer    | Buffer           | `separate_images` (dim = DimBuffer) | `VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER`
-imageBuffer      | RWBuffer         | `storage_images` (dim = DimBuffer) | `VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER`
+samplerBuffer    | Buffer           | `separate_images (type.image.dim = DimBuffer)` | `VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER`
+imageBuffer      | RWBuffer         | `storage_images (type.image.dim = DimBuffer)` | `VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER`
 sampler / samplerShadow | SamplerState / SamplerComparisonState | `separate_samplers` | `VK_DESCRIPTOR_TYPE_SAMPLER`
 uniform UBO {} | cbuffer buf {} | `uniform_buffers` | `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER` or `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC` (up to you)
 layout(push_constant) uniform Push | N/A (root constants?) | `push_constant_buffers` | `VkPushConstantRange` in `VkPipelineLayoutCreateInfo`
@@ -60,8 +60,8 @@ For each resource, there are usually four things a user will care about:
 
 - Name `Resource::name`, as declared with `OpName` in the SPIR-V module. Do note that this name has **zero** significance on Vulkan, so normally, you should not care about Name here unless your backend assigns bindings based on name, or for debugging purposes.
 - Descriptor sets and bindings `Compiler::get_decoration(Resource::id, spv::DecorationDescriptorSet)`. These can be used to automatically deduce a vkDescriptorSetLayout (and vkPipelineLayout) for Vulkan if you combine information from all shader stages.
-- The type `Resource::base_type_id` and `Resource::type_id`. In most cases, this does not matter, since the type is sorted out for you in `ShaderResources` already, but in certain scenarios you need more information. How to query and deal with types will be discussed in greater detail later.
-- The ID. This ID represents the resource variable, and can be used with other flags in the API.
+- The types `Resource::base_type_id` and `Resource::type_id`. In most cases, this does not matter, since the descriptor type is sorted out for you in `ShaderResources` already, but in certain scenarios you need more information. How to query and deal with types will be discussed in greater detail later.
+- The ID. This ID represents the resource variable, and can be used with other reflection features in the API.
 
 ### Querying decorations
 
