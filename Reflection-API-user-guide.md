@@ -209,7 +209,7 @@ If `SPIRType::basetype` is `Image` or `SampledImage`, you can peek at `SPIRType:
 - `access`: Irrelevant.
 
 Using this information you can distinguish between some confusing types:
-- samplerBuffer vs sampler2D (sampled = 1, dim = DimBuffer vs Dim2D) `separate_images`
+- samplerBuffer vs texture2D (sampled = 1, dim = DimBuffer vs Dim2D) `separate_images`
 - imageBuffer vs image2D (sampled = 2, dim = DimBuffer vs Dim2D) `storage_images`
 - Buffer vs Texture2D (sampled = 1, dim = DimBuffer vs Dim2D) `separate_images`
 - RWBuffer vs RWTexture2D (sampled = 2, dim = DimBuffer vs Dim2D) `storage_images`
