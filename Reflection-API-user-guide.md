@@ -155,9 +155,9 @@ For vectors and matrices, look at `SPIRType::vecsize` and `SPIRType::columns`. 1
 
 ### Querying array types
 
-`SPIRType::array` is an array, where each element denotes size of each dimension. For non-array types, this vector will be empty.
-In SPIR-V, array size can come from specialization constants, so there's an equally large array `array_size_literal` which tells if each element is a specialization constant ID or not. Except for really odd scenarios, this will always just contain false.
-Unsized arrays will have 0 as their size.
+`SPIRType::array` is a vector, where each element denotes size of each dimension. For non-array types, this vector will be empty.
+In SPIR-V, array size can come from specialization constants, so there's an equally large array `array_size_literal` which tells if each element is a specialization constant variable ID or not. Except for really odd scenarios, this will always just contain false.
+Unsized arrays, e.g. as part of SSBO or StructuredBuffer, will have 0 as their size.
 
 This is mostly used for querying arrays of resources, e.g.:
 ```
@@ -216,7 +216,7 @@ Using this information you can distinguish between some confusing types:
 
 ### Read-write vs read-only resources for HLSL
 SPIR-V doesn't clearly make a distinction between read-write and read-only types, unlike HLSL.
-HLSL for example as variants like: RWStructuredBuffer vs StructuredBuffer, RWBuffer vs Buffer.
+HLSL for example has variants like: RWStructuredBuffer vs StructuredBuffer, RWBuffer vs Buffer.
 In SPIR-V, these are decorations on the block rather than being part of the type system.
 
 For RWStructuredBuffer vs StructuredBuffer and friends:
@@ -229,12 +229,12 @@ else
 ```
 
 RWBuffer vs Buffer is quite different, because they are actually different types in SPIR-V.
-RWBuffer is placed in the `storage_images` vector. The type is OpTypeImage where sampled = 1, and dim = DimBuffer. It is essentially the sibling type of RWTexture2D.
+RWBuffer is placed in the `storage_images` vector. The type is OpTypeImage where sampled = 1, and type.image.dim = DimBuffer. It is essentially the sibling type of RWTexture2D.
 
-Buffer is an SRV, so it will be found in `separate_images`. To distinguish Buffer from Texture2D, check for dim = DimBuffer.
+Buffer is an SRV, so it will be found in `separate_images` (even if it's a buffer, I know). To distinguish Buffer from Texture2D, check for type.image.dim = DimBuffer.
 
 ### Counter buffers and HLSL
-Counter buffers are an artifact of HLSL. When using Append/ConsumeBuffer, or the builtin counter for a StructuredBuffer, SPIR-V will have two separate buffers, which are completely unrelated. However, this makes using the resulting SPIR-V rather annoying because you need to tie the two buffers together somehow ...
+Counter buffers are a legacy artifact of HLSL. When using Append/ConsumeBuffer, or the builtin counter for a StructuredBuffer, SPIR-V will have two separate buffers, which are completely unrelated. However, this makes using the resulting SPIR-V rather annoying because you need to tie the two buffers together somehow if your API abstraction treats this as a single buffer ...
 
 On older toolchains, the way SPIRV-Cross deals with this is basically pure magic. glslang emits a specially crafted OpName, which we use to deduce which buffer objects belong to an other object. **Do not strip SPIR-V modules if you need counter buffer support unless you can use the method below.** It's also only tested on glslang, not DXC/spiregg, so beware.
 
@@ -263,12 +263,12 @@ for (const Resource &resource : res.uniform_buffers)
     print("UBO size: %zu\n", size);
 }
 ```
-Similar can be done for push constant blocks, and SSBOs/UAVs.
+Similar can be done for push constant blocks, and SSBOs/UAVs. It's pretty useful for crafting `VkPushConstantRange` structs automatically.
 
 ### Struct member reflection
 
-Buffer objects are always declared as structs, and you can query them.
-For example, here's how to query name, offset, array stride and matrix strides for all members of a buffer block.
+Buffer objects are always declared as structs, and you can query them deeply.
+For example, here's how to query name, offset, array stride and matrix strides for all members of a buffer block. You can recurse as necessary.
 
 ```
 for (const Resource &resource : res.uniform_buffers)
@@ -279,11 +279,21 @@ for (const Resource &resource : res.uniform_buffers)
     {
         auto &member_type = comp.get_type(type.member_types[i]);
         size_t member_size = comp.get_declared_struct_member_size(type, i);
+
+        // Get member offset within this struct.
         size_t offset = comp.type_struct_member_offset(type, i);
+
         if (!member_type.array.empty())
+        {
+            // Get array stride, e.g. float4 foo[]; Will have array stride of 16 bytes.
             size_t array_stride = comp.type_struct_member_array_stride(type, i);
+        }
+
         if (member_type.columns > 1)
+        {
+            // Get bytes stride between columns (if column major), for float4x4 -> 16 bytes.
             size_t matrix_stride = comp.type_struct_member_matrix_stride(type, i);
+        }
         const string &name = comp.get_member_name(type, i);
     }
 }
