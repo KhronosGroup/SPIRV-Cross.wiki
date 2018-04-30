@@ -192,7 +192,7 @@ C-style array declarations are a bit backward in this sense. The way this would 
 ### Querying structs
 
 If `SPIRType::basetype` is `SPIRType::Struct`, the member types are found in `SPIRType::member_types`.
-Use `comp.get_type(type.member_types[i])` to dig deeper.`
+Use `comp.get_type(type.member_types[i])` to dig deeper.
 
 ### Querying image types
 
@@ -305,4 +305,33 @@ for (auto &range : ranges)
 
 ## Specialization constants
 
+If you have declared specialization constants in your shader, you can query them here.
+
+```
+layout(constant_id = 20) const int Const = 40;
+```
+
+```
+vector<SpecializationConstant> consts = comp.get_specialization_constants();
+for (auto &c : consts)
+{
+    print(c.id); // The ID of the spec constant, useful for further reflection.
+    print(c.constant_id); // 20
+
+    const SPIRConstant &value = comp.get_constant(c.id);
+    print(value.scalar_i32()); // 40
+    print(comp.get_name(c.id)); // Const
+}
+```
+`SPIRConstant` is declared in `spirv_common.hpp`.
+
 ## Query entry points
+
+If you have multiple entry points, you might want to pick the relevant one for you before reflecting, as some functions like "active variables" depends on the current entry point.
+
+```
+std::vector<EntryPoint> entry_points = comp.get_entry_points_and_stages(); // query
+comp.set_entry_point("MySpecialMain", spv::ExecutionModelFragment); // set
+```
+
+## Mapping reflection output to `VkDescriptorType` cheat sheet
