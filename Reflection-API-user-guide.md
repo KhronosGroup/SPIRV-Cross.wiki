@@ -334,4 +334,19 @@ std::vector<EntryPoint> entry_points = comp.get_entry_points_and_stages(); // qu
 comp.set_entry_point("MySpecialMain", spv::ExecutionModelFragment); // set
 ```
 
-## Mapping reflection output to `VkDescriptorType` cheat sheet
+## Mapping reflection output to Vulkan cheat sheet
+
+GLSL declaration | HLSL declaration | ShaderResources member | Vulkan concept
+---------------- | ---------------- | ---------------------- | ---------------------
+sampler2D        | N/A              | `sampled_images`       | `VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER`
+texture2D        | Texture2D        | `separate_images`      | `VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE`
+image2D          | RWTexture2D      | `storage_images`       | `VK_DESCRIPTOR_TYPE_STORAGE_IMAGE`
+samplerBuffer    | Buffer           | `separate_images` (dim = DimBuffer) | `VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER`
+imageBuffer      | RWBuffer         | `storage_images` (dim = DimBuffer) | `VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER`
+sampler / samplerShadow | SamplerState / SamplerComparisonState | `separate_samplers` | `VK_DESCRIPTOR_TYPE_SAMPLER`
+uniform UBO | cbuffer | `uniform_buffers` | `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER` or `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC` (up to you)
+layout(push_constant) uniform Push | N/A (root constants?) | `push_constant_buffers` | `VkPushConstantRange` in `VkPipelineLayoutCreateInfo`
+subpassInput | N/A | `subpass_inputs` | `VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT`
+in (vertex shaders) | `void VertexMain (in uv : TEXCOORD0)` | `stage_inputs` | `VkVertexInputAttributeDescription`
+out (fragment shaders) | float4 FragmentMain() : SV_Target0 | `stage_outputs` | Several things, but particularly useful to set write mask to 0 in `VkPipelineColorBlendAttachmentState` if a location is not written to in shader.
+buffer SSBO | StructuredBuffer / RWStructuredBuffer / etc | `storage_buffer` | `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` or `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC` (up to you)
