@@ -110,9 +110,9 @@ You can ignore `Resource::name` and just use the `get_name()` API instead if you
 const string &block_name = compiler.get_name(res.storage_buffers[0].base_type_id);
 ```
 
-## Type system
+## Type system and deep reflection
 
-Eventually, you might want to start inspecting types.
+Eventually, you might want to start inspecting types in more detail.
 
 In the `Resource` struct, you will find `base_type_id` and `type_id`, why two?
 This is one of the larger idiosyncrasies with SPIR-V. The type system is built up hierarchically. The way it works is that you start with a base type and build up new types by adding modifiers to other types, here in pseudo-asm:
@@ -121,7 +121,7 @@ This is one of the larger idiosyncrasies with SPIR-V. The type system is built u
 %block = TypeStruct %float %int                     <-- base_type_id
 MemberName %block 0 "my_float"                      <-- Debug information like names apply to base_type_id
 MemberName %block 1 "my_int"
-MemberDecorate Offset %block 0 0                    <-- Buffer layout information as well
+MemberDecorate Offset %block 0 0                    <-- Buffer memory layout information as well
 MemberDecorate Offset %block 0 4
 
 %array-block = TypeArray %block 10                  <-- Information like arrays apply to type_id
@@ -232,6 +232,77 @@ RWBuffer is placed in the `storage_images` vector. The type is OpTypeImage where
 
 Buffer is an SRV, so it will be found in `separate_images`. To distinguish Buffer from Texture2D, check for dim = DimBuffer.
 
-### Counter buffers in HLSL
+### Counter buffers and HLSL
+Counter buffers are an artifact of HLSL. When using Append/ConsumeBuffer, or the builtin counter for a StructuredBuffer, SPIR-V will have two separate buffers, which are completely unrelated. However, this makes using the resulting SPIR-V rather annoying because you need to tie the two buffers together somehow ...
+
+On older toolchains, the way SPIRV-Cross deals with this is basically pure magic. glslang emits a specially crafted OpName, which we use to deduce which buffer objects belong to an other object. **Do not strip SPIR-V modules if you need counter buffer support unless you can use the method below.** It's also only tested on glslang, not DXC/spiregg, so beware.
+
+However, using the new SPIR-V decorations for counter buffers, there is a more "robust" way to detect these things without having to rely on shaky name parsing. The API does not change, but it's something to be aware of.
+
+```
+bool is_counter_buffer = comp.buffer_is_hlsl_counter_buffer(res.storage_buffers[0].id);
+uint32_t counter_buffer_id;
+if (comp.buffer_get_hlsl_counter_buffer(res.storage_buffers[0].id, counter_buffer_id))
+    print("Found AppendBuffer, with a counter buffer.");
+```
+
+## Reflecting buffer blocks
+
+This part of the API is mostly to figure out buffer offsets, how struct members are packed in memory, etc.
 
 ### Querying size for buffer blocks
+
+If you want to check how big a buffer is:
+
+```
+for (const Resource &resource : res.uniform_buffers)
+{
+    const SPIRType &type = comp.get_type(resource.base_type_id);
+    size_t size = comp.get_declared_struct_size(type);
+    print("UBO size: %zu\n", size);
+}
+```
+Similar can be done for push constant blocks, and SSBOs/UAVs.
+
+### Struct member reflection
+
+Buffer objects are always declared as structs, and you can query them.
+For example, here's how to query name, offset, array stride and matrix strides for all members of a buffer block.
+
+```
+for (const Resource &resource : res.uniform_buffers)
+{
+    auto &type = comp.get_type(resource.base_type_id);
+    unsigned member_count = type.member_types.size();
+    for (unsigned i = 0; i < member_count; i++)
+    {
+        auto &member_type = comp.get_type(type.member_types[i]);
+        size_t member_size = comp.get_declared_struct_member_size(type, i);
+        size_t offset = comp.type_struct_member_offset(type, i);
+        if (!member_type.array.empty())
+            size_t array_stride = comp.type_struct_member_array_stride(type, i);
+        if (member_type.columns > 1)
+            size_t matrix_stride = comp.type_struct_member_matrix_stride(type, i);
+        const string &name = comp.get_member_name(type, i);
+    }
+}
+```
+
+### Query statically accessed members
+
+For certain cases like push constants, it might be useful to isolate which part of a buffer block
+is statically accessed by the shader. However, beware that this tracking only applies to the top-level members of the block, so if the top level member is a lone struct, this will not be very helpful.
+
+```
+vector<BufferRange> ranges = comp.get_active_buffer_ranges(res.push_constant_buffers[0].id);
+for (auto &range : ranges)
+{
+    print(range.index); // Struct member index
+    print(range.offset); // Offset into struct
+    print(range.range); // Size of struct member
+}
+```
+
+## Specialization constants
+
+## Query entry points
