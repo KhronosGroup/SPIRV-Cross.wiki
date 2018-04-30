@@ -127,7 +127,7 @@ MemberDecorate Offset %block 0 4
 
 %array-block = TypeArray %block 10                  <-- Information like arrays apply to type_id
 %ptr-array-block = TypePointer Uniform %array-block <-- type_id
-%variable = Variable %ptr-array-block
+%variable = Variable %ptr-array-block               <-- id
 ```
 
 For this reason, there are times you will want to use one or the other.
