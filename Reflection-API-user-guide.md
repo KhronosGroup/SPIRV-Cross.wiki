@@ -344,9 +344,9 @@ image2D          | RWTexture2D      | `storage_images`       | `VK_DESCRIPTOR_TY
 samplerBuffer    | Buffer           | `separate_images` (dim = DimBuffer) | `VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER`
 imageBuffer      | RWBuffer         | `storage_images` (dim = DimBuffer) | `VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER`
 sampler / samplerShadow | SamplerState / SamplerComparisonState | `separate_samplers` | `VK_DESCRIPTOR_TYPE_SAMPLER`
-uniform UBO | cbuffer | `uniform_buffers` | `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER` or `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC` (up to you)
+uniform UBO {} | cbuffer buf {} | `uniform_buffers` | `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER` or `VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC` (up to you)
 layout(push_constant) uniform Push | N/A (root constants?) | `push_constant_buffers` | `VkPushConstantRange` in `VkPipelineLayoutCreateInfo`
 subpassInput | N/A | `subpass_inputs` | `VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT`
 in (vertex shaders) | `void VertexMain (in uv : TEXCOORD0)` | `stage_inputs` | `VkVertexInputAttributeDescription`
 out (fragment shaders) | float4 FragmentMain() : SV_Target0 | `stage_outputs` | Several things, but particularly useful to set write mask to 0 in `VkPipelineColorBlendAttachmentState` if a location is not written to in shader.
-buffer SSBO | StructuredBuffer / RWStructuredBuffer / etc | `storage_buffer` | `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` or `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC` (up to you)
+buffer SSBO {} | StructuredBuffer / RWStructuredBuffer / etc | `storage_buffer` | `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER` or `VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC` (up to you)
