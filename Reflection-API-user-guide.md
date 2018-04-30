@@ -40,7 +40,7 @@ sampled_images         | `uniform sampler2D uCombined;` | N/A, tex2D and friends
 atomic_counters        | `uniform atomic_uint counter;` | N/A |
 push_constant_buffers  | `layout(push_constant) uniform Push { ... } push;` | N/A |
 separate_images        | `uniform texture2D uTexture; uniform samplerBuffer Buf;` | `Texture2D<float4> SRV; Buffer<float4> SRVBuffer;` |
-separate_samplers      | `uniform sampler uSamp;` | `Sampler Samp; SamplerComparisonState CompareSampler;` |
+separate_samplers      | `uniform sampler uSamp;` | `SamplerState Samp; SamplerComparisonState CompareSampler;` |
 
 ## Querying statically accessed resources
 
@@ -73,6 +73,11 @@ for (const Resource &resource : res.sampled_images)
     unsigned set = comp.get_decoration(resource.id, spv::DecorationDescriptorSet);
     unsigned binding = comp.get_decoration(resource.id, spv::DecorationBinding);
 }
+
+for (const Resource &resource : res.subpass_inputs)
+{
+    unsigned attachment_index = comp.get_decoration(resource.id, spv::DecorationInputAttachmentIndex);
+}
 ```
 
 ### A note on names
@@ -100,7 +105,7 @@ If you want to see "UAV" for RWStructuredBuffer you need to look at the instance
 ```
 const string &uav_name = compiler.get_name(res.storage_buffers[0].id);
 ```
-You can ignore `Resource::name` and just use the `get_name()` API instead if you know better what kind of naming convention the SPIR-V is used. To query the block name, you would use:
+You can ignore `Resource::name` and just use the `get_name()` API instead if you know better what kind of naming convention the SPIR-V is using. To query the block name, you would use:
 ```
 const string &block_name = compiler.get_name(res.storage_buffers[0].base_type_id);
 ```
@@ -133,10 +138,100 @@ const SPIRType &type = comp.get_type(resource.type_id);
 ```
 `SPIRType` is defined in `spirv_common.hpp`.
 
+### Querying fundamental types
+
+`SPIRType::basetype` contains the basic type. Here you can check for things like:
+- Boolean
+- Int
+- UInt
+- Float
+- Struct
+- Image `texture2D or Texture2D<T>`
+- SampledImage `sampler2D`
+- Sampler `sampler or SamplerState`
+
+For vectors and matrices, look at `SPIRType::vecsize` and `SPIRType::columns`. 1 column means it's a vector.
+
 ### Querying array types
+
+`SPIRType::array` is an array, where each element denotes size of each dimension. For non-array types, this vector will be empty.
+In SPIR-V, array size can come from specialization constants, so there's an equally large array `array_size_literal` which tells if each element is a specialization constant ID or not. Except for really odd scenarios, this will always just contain false.
+Unsized arrays will have 0 as their size.
+
+This is mostly used for querying arrays of resources, e.g.:
+```
+uniform sampler2D uSampler[10];
+```
+
+```
+for (const Resource &resource : res.sampled_images)
+{
+    const SPIRType &type = comp.get_type(resource.type_id); // Notice how we're using type_id here because we need the array information and not decoration information.
+    print(type.array.size()); // 1, because it's one dimension.
+    print(type.array[0]); // 10
+    print(type.array_size_literal[0]); // true
+}
+```
+
+#### Arrays of arrays
+
+E.g. a declaration like `int a[4][6]`, will be declared like:
+```
+array = { 6, 4 };
+array_size_literal = { true, true };
+```
+i.e. backwards.
+
+C-style array declarations are a bit backward in this sense. The way this would be declared in pseudo-SPIR-V is:
+```
+%int = OpTypeInt
+%int6 = OpTypeArray %int 6
+%int4 = OpTypeArray %int6 4
+```
+
+### Querying structs
+
+If `SPIRType::basetype` is `SPIRType::Struct`, the member types are found in `SPIRType::member_types`.
+Use `comp.get_type(type.member_types[i])` to dig deeper.`
+
+### Querying image types
+
+If `SPIRType::basetype` is `Image` or `SampledImage`, you can peek at `SPIRType::image` for more information about the image. This struct closely mirrors SPIR-V.
+
+- `type`: This is the type ID returned when the image is sampled or read from. E.g. `Texture2D<float4>`. IIRC, it will always have 4 components.
+- `dim`: Dimensionality. Here you can check for 1D, 2D, 3D, Cube, Buffer, etc.
+- `depth`: If the image will be used for comparison sampling. Unfortunately, this information is not very reliable for separate images, only SampledImage.
+- `arrayed`: sampler2DArray vs sampler2D, etc.
+- `ms`: sampler2DMS vs sampler2D
+- `sampled`: 1 means that the image can be sampled from, e.g. `sampler*`, `texture*`, (or SRV in HLSL). 2 means image load/store (UAV in HLSL). 0 means nothing. Unfortunately, there is no convenient enum for this in SPIR-V headers.
+- `format`: For image load/store (UAV) images. This is the format declared in the layout, e.g.: `layout(r32f, ...) uniform image2D Image;`. HLSL doesn't really have this, so the format will generally be undefined.
+- `access`: Irrelevant.
+
+Using this information you can distinguish between some confusing types:
+- samplerBuffer vs sampler2D (sampled = 1, dim = DimBuffer vs Dim2D) `separate_images`
+- imageBuffer vs image2D (sampled = 2, dim = DimBuffer vs Dim2D) `storage_images`
+- Buffer vs Texture2D (sampled = 1, dim = DimBuffer vs Dim2D) `separate_images`
+- RWBuffer vs RWTexture2D (sampled = 2, dim = DimBuffer vs Dim2D) `storage_images`
 
 ### Read-write vs read-only resources for HLSL
 SPIR-V doesn't clearly make a distinction between read-write and read-only types, unlike HLSL.
 HLSL for example as variants like: RWStructuredBuffer vs StructuredBuffer, RWBuffer vs Buffer.
+In SPIR-V, these are decorations on the block rather than being part of the type system.
 
-### Reflecting buffer images
+For RWStructuredBuffer vs StructuredBuffer and friends:
+```
+Bitset buffer_flags = comp.get_buffer_block_flags(res.storage_buffers[0].id);
+if (buffer_flags.get(spv::DecorationNonWritable))
+    print("StructuredBuffer");
+else
+    print("RWStructuredBuffer");
+```
+
+RWBuffer vs Buffer is quite different, because they are actually different types in SPIR-V.
+RWBuffer is placed in the `storage_images` vector. The type is OpTypeImage where sampled = 1, and dim = DimBuffer. It is essentially the sibling type of RWTexture2D.
+
+Buffer is an SRV, so it will be found in `separate_images`. To distinguish Buffer from Texture2D, check for dim = DimBuffer.
+
+### Counter buffers in HLSL
+
+### Querying size for buffer blocks
