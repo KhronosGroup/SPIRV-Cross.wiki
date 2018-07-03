@@ -294,7 +294,7 @@ for (const Resource &resource : res.uniform_buffers)
             // Get bytes stride between columns (if column major), for float4x4 -> 16 bytes.
             size_t matrix_stride = comp.type_struct_member_matrix_stride(type, i);
         }
-        const string &name = comp.get_member_name(type, i);
+        const string &name = comp.get_member_name(type.self, i);
     }
 }
 ```
