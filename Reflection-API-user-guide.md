@@ -156,7 +156,7 @@ For vectors and matrices, look at `SPIRType::vecsize` and `SPIRType::columns`. 1
 ### Querying array types
 
 `SPIRType::array` is a vector, where each element denotes size of each dimension. For non-array types, this vector will be empty.
-In SPIR-V, array size can come from specialization constants, so there's an equally large array `array_size_literal` which tells if each element is a specialization constant variable ID or not. Except for really odd scenarios, this will always just contain false.
+In SPIR-V, array size can come from specialization constants, so there's an equally large array `array_size_literal` which tells if each element is a specialization constant variable ID or not. Except for really odd scenarios, this will always just contain true (literal array sizes).
 Unsized arrays, e.g. as part of SSBO or StructuredBuffer, will have 0 as their size.
 
 This is mostly used for querying arrays of resources, e.g.:
