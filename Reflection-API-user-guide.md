@@ -265,6 +265,11 @@ for (const Resource &resource : res.uniform_buffers)
 ```
 Similar can be done for push constant blocks, and SSBOs/UAVs. It's pretty useful for crafting `VkPushConstantRange` structs automatically.
 
+If you have runtime sized arrays, which is the common case for SSBO/UAVs, you will likely get
+back 0 when you try to call `get_declared_struct_size()`. To deal with runtime sized arrays,
+you can use `get_declared_struct_size_runtime_array()` and pass in your intended array size
+to check how big the buffer will be.
+
 ### Struct member reflection
 
 Buffer objects are always declared as structs, and you can query them deeply.
