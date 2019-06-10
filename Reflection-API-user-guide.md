@@ -99,8 +99,21 @@ The name returned by SPIRV-Cross aims to return the most significant name. Howev
 - GLSL UBO returns the block name, i.e. "UBO" in the above list.
 - GLSL SSBO returns the block name, i.e. "SSBO".
 - GLSL push constant returns the instance name, i.e. "push". The rationale here is that push constants will be translated to `uniform Push push;` in GLSL, and thus "push" becomes the relevant name for purposes of dealing with `glUniform*()` interfaces in GL backends.
-- RWStructuredBuffer returns a meaningless name, or misleading name. HLSL as emitted by at least glslang does not really care much for the Block names, the instance name will be UAV ...
+- **(OLD BEHAVIOR, SEE BELOW)** RWStructuredBuffer returns a meaningless name, or misleading name. HLSL as emitted by at least glslang does not really care much for the Block names, the instance name will be UAV ...
 - cbuffer cbuf { ... } returns "cbuf" here.
+
+#### New heuristics from ([2019-06-10](https://github.com/KhronosGroup/SPIRV-Cross/commit/3e53273cc79964b0e830fd0b3c696cdf490645ca))
+
+For newer versions of SPIRV-Cross, it will use heuristics to determine how to report names for SSBO/UAVs.
+First, we check OpSource. If it is reported as HLSL, UAVs are reported based on their instance name rather than block name. This matches up with behavior in glslangValidator and DXC.
+
+If not HLSL, we use the old method of looking at block name rather than instance name.
+
+Finally, if OpSource is not declared (which is probably since it's technically a debug instruction), we employ a heuristic to figure out if the source was GLSL or HLSL. If there are UAVs which refer to the same OpType, that is the common case when HLSL code declares multiple StructuredBuffers with same type. GLSL codegen does not do this.
+
+You can always bypass the heuristic by explicitly looking at the `Resource::id` or `Resource::base_type_id` names.
+
+#### Older versions
 
 If you want to see "UAV" for RWStructuredBuffer you need to look at the instance name, and you can use the direct name querying interface for this:
 ```
