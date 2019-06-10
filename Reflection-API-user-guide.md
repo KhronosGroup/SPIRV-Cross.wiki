@@ -109,7 +109,7 @@ First, we check OpSource. If it is reported as HLSL, UAVs are reported based on 
 
 If not HLSL, we use the old method of looking at block name rather than instance name.
 
-Finally, if OpSource is not declared (which is probably since it's technically a debug instruction), we employ a heuristic to figure out if the source was GLSL or HLSL. If there are UAVs which refer to the same OpType, that is the common case when HLSL code declares multiple StructuredBuffers with same type. GLSL codegen does not do this.
+Finally, if OpSource is not declared (which is probable since it's technically a debug instruction), we employ a heuristic to figure out if the source was GLSL or HLSL. If there are UAVs which refer to the same OpType, that is the common case when HLSL code declares multiple StructuredBuffers with same type. GLSL codegen does not do this.
 
 You can always bypass the heuristic by explicitly looking at the `Resource::id` or `Resource::base_type_id` names.
 
